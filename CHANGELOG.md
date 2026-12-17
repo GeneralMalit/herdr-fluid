@@ -29,4 +29,5 @@ First packaged **herdr-fluid** release, forked from Herdr 0.1.21 (`3b155aa`).
 - Spaces collapsed whenever another space was selected; each space now toggles independently, with clearer indentation/hierarchy.
 - Focused pane is easier to distinguish; unfocused dimming and animation are configurable.
 - Legacy stock layouts are removed from the app home and hidden from the picker.
+- Spaces can hold zero tabs: closing a space's last tab ends its terminals but keeps the space; use the sidebar **New tab** row, hover `+`, space context menu, or empty-space New tab button to create tabs in it.
 - Release/install packaging preserves settings and removes the nested upstream git/submodule dependency for fresh builds.

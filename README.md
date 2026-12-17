@@ -73,6 +73,7 @@ herdr-fluid is a complete standalone application with a small mod and CLI layer 
 - **One layout: `herdr-fluid`.** The stock Herdr layouts (`main`, `terminals`, `win98`) are not installed or offered. Settings and the layout picker show only herdr-fluid.
 - **Vertical navigator sidebar.** Spaces are color-marked; clicking a space expands or collapses it independently of every other space. Tabs appear nested under their space with clear hierarchy, hover actions and a compact list.
 - **Context bar.** Replaces the stock tab strip with a space › tab breadcrumb, current tab actions, New terminal / New agent / Notepad icons and window controls.
+- **Tabs in any space.** Use the **New tab** row under an open space, the `+` on a hovered space row, right-click a space → **New tab**, or the context-bar `+` menu to add a tab to any space. Spaces can hold zero tabs: closing the last tab leaves the space selected with an empty-workspace New tab prompt.
 - **Close, don't archive.** Closing a tab directly ends the tab and its terminals. There is no "park"/archive tab flow in the way — if you want to keep context, save the workspace; if you want it gone, close it.
 - **Per-pane header controls.** Split right, split down, zoom and close sit on the top-right of each pane header instead of being duplicated on the global top bar.
 - **Attention panel.** The sidebar groups agents into **Needs you**, **Working**, **Done**, and **Idle** (idle folds by default), with jump-to-agent and hover actions.
