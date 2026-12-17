@@ -1,7 +1,7 @@
 # herdr-fluid
 
 <p>
-  <img src="docs/assets/banner.svg?v=2" alt="herdr-fluid 1.0 — a fluid workspace for terminals, agents, and notes" width="100%">
+  <img src="docs/assets/banner-1.0.svg" alt="herdr-fluid 1.0 — a fluid workspace for terminals, agents, and notes" width="100%">
 </p>
 
 <p>
@@ -19,10 +19,10 @@
 > Herdr remembers the processes. **herdr-fluid remembers the why.**
 
 <p align="center">
-  <img src="docs/assets/editor.png" alt="herdr-fluid with a Notion-style Markdown note open in the workspace" width="96%">
+  <img src="docs/assets/editor.png" alt="herdr-fluid with two omp agent panes stacked on the left and a Notion-style progress note on the right" width="96%">
 </p>
 
-<p align="center"><sub>A Notion-style note open in herdr-fluid: spaces and tabs on the left, agent attention below, and the native Markdown editor in the workspace.</sub></p>
+<p align="center"><sub>Two omp agents working in stacked panes while a live Notion-style note tracks progress on the right — spaces, agents, and notes in one workspace.</sub></p>
 
 ---
 
