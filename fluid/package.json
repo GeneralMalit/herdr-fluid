@@ -1,0 +1,10 @@
+{
+  "name": "herdr-fluid-cli",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "herdr-fluid workspace CLI: save/load workspaces, notes, search, launch and scratch-instance helpers.",
+  "scripts": {
+    "test": "bun test"
+  }
+}

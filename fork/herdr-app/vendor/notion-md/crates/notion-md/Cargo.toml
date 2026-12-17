@@ -1,0 +1,18 @@
+[package]
+name = "notion-md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "notion_md"
+path = "src/lib.rs"
+
+[features]
+default = ["core"]
+core = []
+gpui = ["dep:notion-md-gpui"]
+
+[dependencies]
+notion-md-core = { path = "../notion-md-core" }
+notion-md-gpui = { path = "../notion-md-gpui", optional = true }

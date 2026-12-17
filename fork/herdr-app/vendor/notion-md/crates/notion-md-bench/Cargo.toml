@@ -1,0 +1,13 @@
+[package]
+name = "notion-md-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "notion-md-bench"
+path = "src/main.rs"
+
+[dependencies]
+notion-md-core = { path = "../notion-md-core" }
+notion-md-gpui = { path = "../notion-md-gpui" }

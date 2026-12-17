@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Fluid: search panes and notes",
+  "overlay": { "kind": "popup", "at": "top", "offset": 40, "width": 560, "height": 0.6 },
+  "palette": [
+    { "title": "Search panes and notes…", "command": "mod.open", "args": { "name": "fluid-search" }, "group": "Fluid", "words": "find search grep panes agents history thread screen notes note" }
+  ]
+}

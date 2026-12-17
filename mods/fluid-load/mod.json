@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Fluid: load state",
+  "overlay": { "kind": "popup", "at": "top", "offset": 40, "width": 560, "height": 0.6 },
+  "palette": [
+    { "title": "Load workspace…", "command": "mod.open", "args": { "name": "fluid-load" }, "group": "Fluid", "words": "load restore slot workspace game" }
+  ]
+}

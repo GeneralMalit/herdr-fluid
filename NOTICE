@@ -1,0 +1,16 @@
+herdr-fluid
+Copyright 2026 GeneralMalit
+
+This repository is a personal fork of Herdr, the desktop app for terminals and coding agents:
+  https://github.com/herdrdev/herdr-app
+
+Herdr is licensed under the Apache License, Version 2.0. The fork is based on Herdr 0.1.21
+(upstream commit 3b155aa). Upstream copyright and license notices are preserved in
+`fork/herdr-app/LICENSE`, `fork/herdr-app/THIRD-PARTY-NOTICES`, and `fork/herdr-app/licenses/`.
+
+herdr-fluid also embeds the native GPUI Rust crates of notion-md (MIT), vendored under
+`fork/herdr-app/vendor/notion-md/`, and the Ghostty terminal source under
+`fork/herdr-app/vendor/ghostty/`.
+
+All third-party components remain under their respective licenses; see
+`THIRD-PARTY-NOTICES` and the license files in the tree.

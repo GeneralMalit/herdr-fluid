@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "title": "Settings",
+  "overlay": { "kind": "window", "key": "settings", "width": 900, "height": 620 }
+}

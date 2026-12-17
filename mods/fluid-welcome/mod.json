@@ -1,0 +1,14 @@
+{
+  "place": "none",
+  "title": "What are you working on?",
+  "overlay": { "kind": "window", "key": "welcome", "width": 600, "height": 400 },
+  "palette": [
+    {
+      "title": "What are you working on?…",
+      "command": "mod.open",
+      "args": { "name": "fluid-welcome" },
+      "words": "new task workspace start first run onboarding agent terminal",
+      "group": "Fluid"
+    }
+  ]
+}

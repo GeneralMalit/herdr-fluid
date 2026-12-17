@@ -1,0 +1,20 @@
+[package]
+name = "notion-md-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "notion-md-app"
+path = "src/main.rs"
+
+[[bin]]
+name = "minimal"
+path = "src/bin/minimal.rs"
+
+[dependencies]
+notion-md-core.workspace = true
+notion-md-gpui.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+serde_json.workspace = true

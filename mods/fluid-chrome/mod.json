@@ -1,0 +1,15 @@
+{
+  "place": "none",
+  "cloned_from": {
+    "name": "workspace-chrome",
+    "version": "0.1.18"
+  },
+  "palette": [
+    {
+      "title": "Settings…",
+      "command": "fluid-chrome.settings",
+      "group": "Fluid",
+      "words": "preferences options config look font theme sound fluid"
+    }
+  ]
+}

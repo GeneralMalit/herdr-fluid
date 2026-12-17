@@ -1,0 +1,51 @@
+{
+  "place": "none",
+  "title": "Fluid tabs",
+  "palette": [
+    {
+      "title": "Arrange as a grid",
+      "command": "pane.arrange",
+      "args": {
+        "mode": "tiled"
+      },
+      "group": "Fluid",
+      "words": "arrange tile grid even layout auto"
+    },
+    {
+      "title": "Arrange in columns",
+      "command": "pane.arrange",
+      "args": {
+        "mode": "columns"
+      },
+      "group": "Fluid",
+      "words": "arrange columns side by side even"
+    },
+    {
+      "title": "Arrange in rows",
+      "command": "pane.arrange",
+      "args": {
+        "mode": "rows"
+      },
+      "group": "Fluid",
+      "words": "arrange rows stacked even"
+    },
+    {
+      "title": "Arrange focused pane as main",
+      "command": "pane.arrange",
+      "args": {
+        "mode": "master"
+      },
+      "group": "Fluid",
+      "words": "arrange master main focus stack"
+    },
+    {
+      "title": "Stop arranging",
+      "command": "pane.arrange",
+      "args": {
+        "mode": "off"
+      },
+      "group": "Fluid",
+      "words": "arrange off manual"
+    }
+  ]
+}

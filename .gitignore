@@ -1,0 +1,17 @@
+# Runtime and local state
+node_modules/
+saves/
+*.fluidsave.json
+fluid/scripts/stub/stub.log
+tools/
+dist/
+build.log
+build.err
+
+# Upstream fork build output
+fork/herdr-app/target/
+fork/herdr-app/dist/
+fork/herdr-app/node_modules/
+fork/herdr-app/.brain/
+fork/herdr-app/AGENTS.local.md
+fork/herdr-app/.git/

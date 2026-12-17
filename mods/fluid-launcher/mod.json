@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Fluid: new agent",
+  "overlay": { "kind": "popup", "at": "top", "offset": 40, "width": 560, "height": 0.6 },
+  "palette": [
+    { "title": "New agent…", "command": "mod.open", "args": { "name": "fluid-launcher" }, "group": "Fluid", "words": "start agent launch omp codex claude" }
+  ]
+}

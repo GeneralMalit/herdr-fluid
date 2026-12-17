@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="360" viewBox="0 0 1120 360" role="img" aria-label="herdr-fluid architecture: desktop shell, fluid mods, CLI, notion-md, and upstream Herdr engine">
+  <rect width="1120" height="360" rx="18" fill="#0f1216"/>
+  <g font-family="Inter, 'Segoe UI', system-ui, sans-serif">
+    <text x="30" y="38" font-size="20" font-weight="700" fill="#eef3f2">How herdr-fluid fits together</text>
+    <text x="30" y="60" font-size="13" fill="#8f9aa3">A standalone desktop workspace built on the Herdr engine.</text>
+
+    <!-- Desktop shell -->
+    <rect x="30" y="84" width="730" height="80" rx="12" fill="#141b21" stroke="#2a3942"/>
+    <text x="48" y="112" font-size="15" font-weight="700" fill="#8fd3c8">herdr-fluid desktop shell</text>
+    <text x="48" y="131" font-size="12" fill="#a9b3bb">Rust · GPUI · Windows / macOS / Linux source base</text>
+    <g font-size="11.5" fill="#c9d3d9">
+      <rect x="48" y="138" width="98" height="20" rx="6" fill="#1a242c"/><text x="97" y="152" text-anchor="middle">Window &amp; focus</text>
+      <rect x="154" y="138" width="86" height="20" rx="6" fill="#1a242c"/><text x="197" y="152" text-anchor="middle">Per-pane zoom</text>
+      <rect x="248" y="138" width="124" height="20" rx="6" fill="#1a242c"/><text x="310" y="152" text-anchor="middle">Focus dim animation</text>
+      <rect x="380" y="138" width="116" height="20" rx="6" fill="#1a242c"/><text x="438" y="152" text-anchor="middle">Pane arrangement</text>
+      <rect x="504" y="138" width="138" height="20" rx="6" fill="#1a242c"/><text x="573" y="152" text-anchor="middle">Native MarkdownEditor host</text>
+    </g>
+
+    <!-- Mods -->
+    <rect x="30" y="180" width="400" height="150" rx="12" fill="#121921" stroke="#293741"/>
+    <text x="48" y="208" font-size="15" font-weight="700" fill="#8fd3c8">Fluid mod layer</text>
+    <text x="48" y="227" font-size="12" fill="#a9b3bb">QuickJS + gpui-kit · reloads live</text>
+    <g font-size="11.5" fill="#c9d3d9">
+      <rect x="48" y="240" width="110" height="22" rx="6" fill="#1a242c"/><text x="103" y="255" text-anchor="middle">Sidebar / spaces</text>
+      <rect x="166" y="240" width="98" height="22" rx="6" fill="#1a242c"/><text x="215" y="255" text-anchor="middle">Context bar</text>
+      <rect x="272" y="240" width="126" height="22" rx="6" fill="#1a242c"/><text x="335" y="255" text-anchor="middle">Settings &amp; palette</text>
+      <rect x="48" y="270" width="142" height="22" rx="6" fill="#1a242c"/><text x="119" y="285" text-anchor="middle">Save / load workspaces</text>
+      <rect x="198" y="270" width="92" height="22" rx="6" fill="#1a242c"/><text x="244" y="285" text-anchor="middle">Search</text>
+      <rect x="298" y="270" width="100" height="22" rx="6" fill="#182f2c" stroke="#2d5d57"/><text x="348" y="285" text-anchor="middle" fill="#8fd3c8">Notepad / notes</text>
+      <rect x="48" y="300" width="128" height="22" rx="6" fill="#1a242c"/><text x="112" y="315" text-anchor="middle">Attention queue</text>
+      <rect x="184" y="300" width="150" height="22" rx="6" fill="#1a242c"/><text x="259" y="315" text-anchor="middle">Welcome / new agent</text>
+    </g>
+
+    <!-- CLI -->
+    <rect x="446" y="180" width="314" height="150" rx="12" fill="#121921" stroke="#293741"/>
+    <text x="464" y="208" font-size="15" font-weight="700" fill="#8fd3c8">herdr-fluid CLI</text>
+    <text x="464" y="227" font-size="12" fill="#a9b3bb">Bun + TypeScript · tested workspace logic</text>
+    <g font-size="11.5" fill="#c9d3d9">
+      <rect x="464" y="240" width="122" height="22" rx="6" fill="#1a242c"/><text x="525" y="255" text-anchor="middle">Save / load slots</text>
+      <rect x="594" y="240" width="146" height="22" rx="6" fill="#1a242c"/><text x="667" y="255" text-anchor="middle">Search &amp; omp threads</text>
+      <rect x="464" y="270" width="72" height="22" rx="6" fill="#1a242c"/><text x="500" y="285" text-anchor="middle">Notes</text>
+      <rect x="544" y="270" width="84" height="22" rx="6" fill="#1a242c"/><text x="586" y="285" text-anchor="middle">Launch</text>
+      <rect x="636" y="270" width="118" height="22" rx="6" fill="#1a242c"/><text x="695" y="285" text-anchor="middle">Scratch instances</text>
+      <text x="464" y="316" font-size="11" fill="#8f9aa3">Control socket → herdr-fluid do / ls / status / shot</text>
+    </g>
+
+    <!-- notion-md -->
+    <rect x="776" y="84" width="314" height="116" rx="12" fill="#13211f" stroke="#2d5d57"/>
+    <text x="794" y="112" font-size="15" font-weight="700" fill="#8fd3c8">notion-md · native editor</text>
+    <text x="794" y="131" font-size="12" fill="#a9b3bb">Vendored Rust crates · MIT</text>
+    <g font-size="11.5" fill="#c9d3d9">
+      <rect x="794" y="144" width="132" height="22" rx="6" fill="#1a2b29"/><text x="860" y="159" text-anchor="middle">Markdown codec</text>
+      <rect x="934" y="144" width="136" height="22" rx="6" fill="#1a2b29"/><text x="1002" y="159" text-anchor="middle">GPUI EditorView</text>
+      <rect x="794" y="172" width="276" height="18" rx="5" fill="none" stroke="#24433e" stroke-dasharray="3 3"/>
+      <text x="932" y="185" text-anchor="middle" font-size="10.5" fill="#7fb3aa">blocks · handles · slash menu · tables · to-dos · live editing</text>
+    </g>
+
+    <!-- Herdr engine -->
+    <rect x="776" y="216" width="314" height="114" rx="12" fill="#141519" stroke="#30343c"/>
+    <text x="794" y="244" font-size="15" font-weight="700" fill="#e6e9ec">Herdr engine · upstream</text>
+    <text x="794" y="263" font-size="12" fill="#a9b3bb">Fork of herdrdev/herdr-app 0.1.21 · Apache-2.0</text>
+    <g font-size="11.5" fill="#c9d3d9">
+      <rect x="794" y="276" width="102" height="22" rx="6" fill="#1d1f24"/><text x="845" y="291" text-anchor="middle">Spaces / tabs</text>
+      <rect x="904" y="276" width="82" height="22" rx="6" fill="#1d1f24"/><text x="945" y="291" text-anchor="middle">Terminals</text>
+      <rect x="994" y="276" width="78" height="22" rx="6" fill="#1d1f24"/><text x="1033" y="291" text-anchor="middle">herdr-core</text>
+      <text x="794" y="318" font-size="11" fill="#8f9aa3">GPUI · ghostty-vt · herdr-core protocol</text>
+    </g>
+
+    <!-- connectors -->
+    <g stroke="#3f6460" stroke-width="1.5" fill="none">
+      <path d="M430 255 H446"/>
+      <path d="M760 255 C766 255 770 210 776 180"/>
+      <path d="M776 140 H760 V100"/>
+    </g>
+    <g font-size="10.5" fill="#7fb3aa">
+      <text x="434" y="248" text-anchor="middle">JSON RPC</text>
+      <text x="772" y="174" text-anchor="end">hosts</text>
+    </g>
+  </g>
+</svg>

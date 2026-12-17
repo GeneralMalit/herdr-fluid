@@ -1,0 +1,13 @@
+[package]
+name = "gpui"
+version = "0.3.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "HERDR: the crates.io `gpui` 0.3.0 name, served by the fork's gpui-pre 0.3.14."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+gpui_pre = { package = "gpui-pre", version = "=0.3.14" }

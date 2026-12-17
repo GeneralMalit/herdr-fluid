@@ -1,0 +1,15 @@
+[package]
+name = "notion-md-gpui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "notion_md_gpui"
+path = "src/lib.rs"
+
+[dependencies]
+notion-md-core.workspace = true
+gpui.workspace = true
+serde_json.workspace = true
+unicode-segmentation = "1"

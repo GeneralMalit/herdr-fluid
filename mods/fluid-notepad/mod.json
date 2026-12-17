@@ -1,0 +1,21 @@
+{
+  "place": "none",
+  "title": "Fluid notes",
+  "focusable": true,
+  "overlay": { "kind": "popup", "at": "top", "offset": 40, "width": 560, "height": 0.6 },
+  "palette": [
+    {
+      "title": "New note",
+      "command": "fluid-notepad.new",
+      "group": "Fluid",
+      "words": "note text editor notepad scratch markdown write"
+    },
+    {
+      "title": "Notes…",
+      "command": "mod.open",
+      "args": { "name": "fluid-notepad" },
+      "group": "Fluid",
+      "words": "notes library list find search"
+    }
+  ]
+}

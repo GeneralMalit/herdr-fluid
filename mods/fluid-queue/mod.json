@@ -1,0 +1,36 @@
+{
+  "place": "none",
+  "title": "Fluid: attention queue",
+  "palette": [
+    {
+      "title": "Next agent that needs me",
+      "command": "fluid-queue.next",
+      "group": "Fluid",
+      "words": "attention queue blocked done jump"
+    },
+    {
+      "title": "Snooze oldest agent",
+      "command": "fluid-queue.snooze",
+      "group": "Fluid",
+      "words": "attention queue snooze"
+    },
+    {
+      "title": "Follow attention in this tab",
+      "command": "fluid-queue.follow",
+      "group": "Fluid",
+      "words": "attention follow master main arrange tab"
+    },
+    {
+      "title": "Stop following attention",
+      "command": "fluid-queue.unfollow",
+      "group": "Fluid",
+      "words": "attention follow unfollow stop tab"
+    },
+    {
+      "title": "Make this pane the main one",
+      "command": "fluid-queue.main",
+      "group": "Fluid",
+      "words": "attention master main arrange pane"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Fluid: save state",
+  "overlay": { "kind": "popup", "at": "top", "offset": 40, "width": 560, "height": 0.6 },
+  "palette": [
+    { "title": "Save workspace…", "command": "mod.open", "args": { "name": "fluid-save" }, "group": "Fluid", "words": "save slot workspace snapshot game" }
+  ]
+}

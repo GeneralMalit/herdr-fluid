@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/notion-md-core",
+    "crates/notion-md-gpui",
+    "crates/notion-md",
+    "crates/notion-md-app",
+    "crates/notion-md-bench",
+    "crates/notion-md-diff",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+comrak = { version = "1.4.0", default-features = false }
+regex = "1"
+unicode-segmentation = "1.14"
+gpui = "0.3.0"
+gpui_platform = "0.3.0"
+notion-md-core = { path = "crates/notion-md-core" }
+notion-md-gpui = { path = "crates/notion-md-gpui" }
+
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

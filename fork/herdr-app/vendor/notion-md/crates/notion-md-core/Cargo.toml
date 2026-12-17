@@ -1,0 +1,16 @@
+[package]
+name = "notion-md-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "notion_md_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { workspace = true, features = ["rc"] }
+serde_json.workspace = true
+comrak.workspace = true
+regex.workspace = true
+unicode-segmentation.workspace = true
