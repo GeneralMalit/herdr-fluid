@@ -135,10 +135,12 @@ export default class Tabs extends View {
       }, { active: on });
     };
 
+    const newTabTip = space ? `New tab in ${space.name}` : "New tab";
     const left = h_flex().flex_1().min_w(0).h_full().items_center().gap(8)
       .when(Boolean(space), (el) => el
         .child(div().w(3).h(14).flex_none().rounded(2).bg(spaceFill(t, colors[space.id])))
         .child(div().min_w(0).max_w(160).truncate().text_size(13).text_color(t.muted).child(space.name)))
+      .when(Boolean(space) && !tab, (el) => el.child(div().text_size(12).text_color(t.dim).child("No tabs")))
       .when(Boolean(tab), (el) => el
         .child(icon("chevron-right", t.dim, 12))
         .when(Boolean(progIcon), (e) => e.child(progIcon))
@@ -166,7 +168,7 @@ export default class Tabs extends View {
         .child(iconButton(t, "bar-close-tab", "x", "Close tab (ends its terminals)", () => run("tab.close", { id: tab.id, confirmed: true }))));
 
     const create = h_flex().flex_none().items_center().gap(2)
-      .child(iconButton(t, "bar-new", "plus", "New tab", () => openNewMenu()))
+      .child(iconButton(t, "bar-new", "plus", newTabTip, () => openNewMenu()))
       .when(cfg["tabs.newAgent"], (el) => el.child(iconButton(t, "bar-agent", "agent", "New agent", () => run("mod.open", { name: "fluid-launcher" }))))
       .when(cfg["tabs.notepad"], (el) => el.child(h_flex().id("bar-notepad-group").flex_none()
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); run("mod.open", { name: "fluid-notepad" }); })

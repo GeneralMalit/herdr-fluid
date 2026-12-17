@@ -3736,13 +3736,11 @@ impl AppWindow {
             }
             "tab.close" => {
                 let Some(id) = Self::owned(a, "id").or(active_ctx) else { return self.fail("no tab to close") };
-                let Some(p) = self.model.space_of(&id) else { return self.fail(format!("no tab {id:?}")) };
-                // The last tab takes its space with it: ask like closing the space.
-                if p.tabs.len() == 1 {
-                    let mut args = json!({ "id": p.id });
-                    args["confirmed"] = a.get("confirmed").cloned().unwrap_or(Value::Null);
-                    return self.dispatch("space.close", &args, person, window, cx);
+                if self.model.space_of(&id).is_none() {
+                    return self.fail(format!("no tab {id:?}"));
                 }
+                // Closing a tab ends its terminals but never removes its space; an
+                // empty space stays selected so a new tab can be opened in it.
                 let (addrs, _) = self.model.remove_tab(&id);
                 self.close_terminals(addrs, cx);
             }
@@ -5533,22 +5531,49 @@ impl AppWindow {
                     }
                     None if self.documents.get("").is_some_and(|s| s.layout() == "loading") => div().size_full().into_any_element(),
                     None => {
-                        let hint = crate::keys::listing().into_iter().find(|(section, _, action)| section == "global" && action == "space.new")
-                            .map_or_else(
-                                || "A space keeps a folder, its terminals, and its agents together.".into(),
-                                |(_, key, _)| format!("Press {} to create a space.", crate::keys::shortcut_label(&key)),
-                            );
+                        let empty_space = self.model.active_space().map(|space| {
+                            (space.id.clone(), self.model.space_name(space, &home()))
+                        });
+                        let (title, hint) = match &empty_space {
+                            Some((_, name)) => (
+                                format!("No tabs in {name}"),
+                                "Create a tab to start working in this space.".into(),
+                            ),
+                            None => {
+                                let hint = crate::keys::listing().into_iter().find(|(section, _, action)| section == "global" && action == "space.new")
+                                    .map_or_else(
+                                        || "A space keeps a folder, its terminals, and its agents together.".into(),
+                                        |(_, key, _)| format!("Press {} to create a space.", crate::keys::shortcut_label(&key)),
+                                    );
+                                ("No space open".into(), hint)
+                            }
+                        };
                         let surface = c("surface");
                         let opacity = settings::get().terminal_opacity;
                         let radius = settings::z(pane.as_ref().and_then(|frame| frame.radius).unwrap_or_default());
+                        let mut panel = div().w_full().max_w(settings::z(420.0)).min_w_0()
+                            .flex().flex_col().items_center().gap(settings::z(8.0))
+                            .p(settings::z(12.0)).text_center().whitespace_normal()
+                            .when(opacity < 1.0, |d| d.bg(surface).rounded(radius))
+                            .child(div().text_size(settings::z(16.0)).font_weight(FontWeight::SEMIBOLD)
+                                .text_color(c("foreground")).child(title))
+                            .child(div().w_full().text_size(settings::z(13.0)).text_color(c("muted")).child(hint));
+                        if let Some((space_id, _)) = &empty_space {
+                            let space_id = space_id.clone();
+                            panel = panel.child(
+                                div().id("empty-space-new-tab").mt(settings::z(4.0))
+                                    .px(settings::z(14.0)).py(settings::z(7.0)).rounded(settings::z(8.0))
+                                    .bg(c("accent")).text_color(c("accent_foreground"))
+                                    .text_size(settings::z(13.0)).font_weight(FontWeight::SEMIBOLD)
+                                    .cursor_pointer().hover(|s| s.opacity(0.9))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.run("tab.new", json!({ "space": space_id }), window, cx);
+                                    }))
+                                    .child("New tab"),
+                            );
+                        }
                         div().size_full().flex().items_center().justify_center().bg(surface.opacity(opacity)).rounded(radius)
-                            .child(div().w_full().max_w(settings::z(420.0)).min_w_0()
-                                .flex().flex_col().items_center().gap(settings::z(8.0))
-                                .p(settings::z(12.0)).text_center().whitespace_normal()
-                                .when(opacity < 1.0, |d| d.bg(surface).rounded(radius))
-                                .child(div().text_size(settings::z(16.0)).font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(c("foreground")).child("No space open"))
-                                .child(div().w_full().text_size(settings::z(13.0)).text_color(c("muted")).child(hint)))
+                            .child(panel)
                             .into_any_element()
                     }
                 };

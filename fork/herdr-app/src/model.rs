@@ -341,7 +341,10 @@ impl Model {
     fn insert_tab(&mut self, space: &str, ctx: Tab, select: bool) -> bool {
         let Some(p) = self.space_mut(space) else { return false };
         if !select {
-            p.tabs.push(ctx);
+            p.tabs.push(ctx.clone());
+            if p.active.as_deref().and_then(|a| p.tab(a)).is_none() {
+                p.active = Some(ctx.id.clone());
+            }
             return true;
         }
         let at = p.active.as_deref().and_then(|a| p.tabs.iter().position(|c| c.id == a)).map_or(p.tabs.len(), |i| i + 1);
@@ -507,22 +510,19 @@ impl Model {
         (true, space_closed)
     }
 
-    /// Removes a tab. Returns its terminal addresses and whether its space closed.
+    /// Removes a tab. Returns its terminal addresses; a space stays with zero tabs
+    /// (use `space.close` to remove the space itself). The second value is always false,
+    /// kept for callers that still expect the old "space closed" flag.
     pub fn remove_tab(&mut self, ctx: &str) -> (Vec<String>, bool) {
         let Some(pi) = self.spaces.iter().position(|p| p.tab(ctx).is_some()) else { return (vec![], false) };
         let p = &mut self.spaces[pi];
         let ci = p.tabs.iter().position(|c| c.id == ctx).unwrap();
         let removed = p.tabs.remove(ci);
-        if p.active.as_deref() == Some(ctx) {
-            // The tab that slides into the slot, or the last one.
+        if p.active.as_deref() == Some(ctx) || p.active.as_deref().is_none_or(|a| p.tab(a).is_none()) {
+            // The tab that slides into the slot, or the last one; none means an empty space.
             p.active = p.tabs.get(ci).or(p.tabs.last()).map(|c| c.id.clone());
         }
-        let closed = p.tabs.is_empty();
-        if closed {
-            let id = p.id.clone();
-            self.remove_space(&id);
-        }
-        (addresses(&removed.root), closed)
+        (addresses(&removed.root), false)
     }
 
     /// Removes a space (remembered in `recent`). Returns its terminal addresses.
@@ -949,20 +949,32 @@ mod tests {
     }
 
     #[test]
-    fn closing_the_last_pane_closes_tab_then_space_and_remembers_it() {
+    fn closing_the_last_tab_leaves_an_empty_space_that_can_get_a_new_tab() {
         let mut m = model_with_one();
         m.add_tab("p1", Tab::new("c2", "docs", "x2", "t2"));
         m.add_space("p2", "web", "/src/web", Tab::new("c3", "deploy", "x3", "t3"));
         assert_eq!(m.active.as_deref(), Some("p2"));
-        assert_eq!(m.remove_pane("x3"), (true, true));
+        // Closing the last tab ends its terminal but keeps the space, now empty.
+        assert_eq!(m.remove_pane("x3"), (true, false));
+        assert_eq!(m.active.as_deref(), Some("p2"));
+        assert_eq!(m.space("p2").unwrap().tabs.len(), 0);
+        assert_eq!(m.space("p2").unwrap().active, None);
+        assert!(m.active_tab().is_none());
+        // Removing the empty space is explicit and remembers it as recent.
+        let removed = m.remove_space("p2");
+        assert!(removed.is_empty());
         assert_eq!(m.active.as_deref(), Some("p1"));
         assert_eq!(m.recent, [Recent { name: "web".into(), folder: "/src/web".into() }]);
-        // A tab closes with its last pane; the space stays while it has another.
-        assert_eq!(m.remove_pane("x2"), (true, false));
-        assert_eq!(m.active_tab().map(|c| c.id.as_str()), Some("c1"));
-        // Opening it again takes it off the recent list.
+        // A tab can be added back to an empty space and becomes its selected tab.
         m.add_space("p4", "web", "/src/web", Tab::new("c4", "x", "x4", "t4"));
         assert!(m.recent.is_empty());
+        assert_eq!(m.remove_tab("c4").1, false);
+        assert!(m.add_tab("p4", Tab::new("c5", "next", "x5", "t5")));
+        assert_eq!(m.active_tab().map(|c| c.id.as_str()), Some("c5"));
+        // Closing one tab of a multi-tab space still closes just that tab.
+        assert!(m.select_tab("c1"));
+        assert_eq!(m.remove_pane("x2"), (true, false));
+        assert_eq!(m.active_tab().map(|c| c.id.as_str()), Some("c1"));
     }
 
     #[test]

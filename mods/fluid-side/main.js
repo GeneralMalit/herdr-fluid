@@ -87,7 +87,7 @@ export default class FluidSide extends View {
   header(t) {
     return h_flex().flex_none().h(36).pl(10).pr(4).items_center().justify_between()
       .child(label(t, "Spaces"))
-      .child(iconButton(t, "fluid-side-new", "plus", "What are you working on?", () => this.openWelcome()));
+      .child(iconButton(t, "fluid-side-new", "plus", "New space (What are you working on?)", () => this.openWelcome()));
   }
 
   // A group header: chevron to expand or fold without switching, colour mark, name and dim count.
@@ -107,7 +107,7 @@ export default class FluidSide extends View {
       })
       .child(icon(open ? "chevron-down" : "chevron-right", active ? t.muted : t.dim, 12));
     return row(t, `fluid-space-${s.id}`, { height: 34 }).mx(6).mt(s === this.firstSpace ? 2 : 0).pl(4).pr(6).gap(6)
-      .tooltip(`${[s.name, s.branch].filter(Boolean).join(" · ")} · Right-click for rename, close`)
+      .tooltip(`${[s.name, s.branch].filter(Boolean).join(" · ")} · Right-click for rename, new tab, close`)
       .on_hover((over, cx) => {
         this.hovered = over ? key : this.hovered === key ? null : this.hovered;
         cx.notify();
@@ -127,9 +127,26 @@ export default class FluidSide extends View {
         .when(!active, (el) => el.font_medium())
         .child(s.name))
       .when(Boolean(mark), (el) => el.child(mark))
+      .when(this.hovered === key, (el) => el.child(iconButton(t, `fluid-space-new-${s.id}`, "plus", "New tab in this space",
+        () => run("tab.new", { space: s.id }), { size: 24, iconSize: 12 })))
       .when(this.hovered === key, (el) => el.child(iconButton(t, `fluid-space-close-${s.id}`, "x", "Close space (ends its terminals)…",
-        () => run("space.close", { id: s.id }))))
+        () => run("space.close", { id: s.id }), { size: 24, iconSize: 12 })))
       .when(this.hovered !== key, (el) => el.child(div().flex_none().text_size(SIZE.label).text_color(t.dim).child(String(count))));
+  }
+
+  // A quiet row at the end of an open space's tabs: the discoverable way to add
+  // another tab to this space (works even when the space currently has zero tabs).
+  newTabRow(t, s) {
+    const key = `new-tab-${s.id}`;
+    return row(t, `fluid-tab-new-${s.id}`, { height: 26, indent: 27 }).mx(6).gap(6)
+      .tooltip(`New tab in ${s.name}`)
+      .on_hover((over, cx) => {
+        this.hovered = over ? key : this.hovered === key ? null : this.hovered;
+        cx.notify();
+      })
+      .on_click(() => run("tab.new", { space: s.id }))
+      .child(icon("plus", this.hovered === key ? t.muted : t.dim, 12))
+      .child(div().flex_1().min_w(0).truncate().text_size(SIZE.small).text_color(this.hovered === key ? t.muted : t.dim).child("New tab"));
   }
 
   tabRow(t, s, c, lead, fill) {
@@ -175,8 +192,8 @@ export default class FluidSide extends View {
       .child(div().flex_1().min_w(0).truncate().text_size(SIZE.small).text_color(ink).when(active, (el) => el.font_semibold()).child(name))
       .when(Boolean(mark), (el) => el.child(mark))
       .when(Boolean(c.zoomed), (el) => el.child(icon("zoom", t.dim, 12)))
-      .when(this.hovered === key, (el) => el.child(iconButton(t, `fluid-tab-close-${c.id}`, "x", "Close tab (ends its terminals)",
-        () => run("tab.close", { id: c.id, confirmed: true })).on_mouse_up("left", (_e, cx) => cx.stop_propagation())));
+      .when(this.hovered === key || active, (el) => el.child(iconButton(t, `fluid-tab-close-${c.id}`, "x", "Close tab (ends its terminals)",
+        () => run("tab.close", { id: c.id, confirmed: true }), { size: 24, iconSize: 12 })).on_mouse_up("left", (_e, cx) => cx.stop_propagation()));
   }
 
   agentRow(t, a) {
@@ -273,6 +290,7 @@ export default class FluidSide extends View {
         }
         items.push(this.tabRow(t, s, c, leadPane(c.id, allPanes), fill));
       }
+      items.push(this.newTabRow(t, s));
     }
     // Reveal the active row when it changes, so scrolling away from it stays put.
     if (reveal !== null && revealKey !== this.revealed) {
@@ -319,7 +337,7 @@ export default class FluidSide extends View {
           : image(program.icon).size(SIZE.icon);
         return railButton(`fluid-tab-${c.id}`, `${tabLabel(c, lead)} · Right-click for menu`, () => run("tab.select", { id: c.id }), glyph, Boolean(c.active), c.status, () => openTabMenu(c.id, s.id));
       });
-      return [swatch, ...tabs];
+      return [swatch, ...tabs, railButton(`fluid-space-new-${s.id}`, "New tab in this space", () => run("tab.new", { space: s.id }), icon("plus", t.muted))];
     });
     return v_flex().size_full().min_h(0).py(6).gap(4).items_center()
       .child(railButton("fluid-side-new", "What are you working on?", () => this.openWelcome(), icon("plus", t.muted)))
