@@ -32,11 +32,24 @@ fn main() {
     println!("cargo:rerun-if-env-changed=ZIG");
 
     let zig = std::env::var("ZIG").unwrap_or_else(|_| "zig".into());
+    // HERDR: our fork tags releases independently of vendored Ghostty. Pin
+    // Ghostty's build version to its own manifest so its git-tag check does not
+    // reject the repository's vX.Y.Z tag when building libghostty-vt.
+    let ghostty_version = std::fs::read_to_string(src.join("build.zig.zon"))
+        .ok()
+        .and_then(|zon| {
+            zon.lines()
+                .find_map(|line| line.trim().strip_prefix(".version = \""))
+                .and_then(|rest| rest.strip_suffix("\","))
+                .map(str::to_owned)
+        })
+        .expect("ghostty build.zig.zon has no version");
     let status = Command::new(&zig)
         .current_dir(&src)
         // Only the static library is linked. Ghostty builds the xcframework whenever it finds
         // xcodebuild, and with only the Command Line Tools /usr/bin/xcodebuild exists but fails.
         .args(["build", "-Demit-lib-vt", "-Demit-xcframework=false", "-Doptimize=ReleaseFast"])
+        .arg(format!("-Dversion-string={ghostty_version}"))
         .arg(format!("-Dtarget={}", zig_target(&std::env::var("TARGET").unwrap())))
         .arg("--prefix")
         .arg(out.join("zig-out"))

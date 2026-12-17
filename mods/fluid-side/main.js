@@ -134,21 +134,6 @@ export default class FluidSide extends View {
       .when(this.hovered !== key, (el) => el.child(div().flex_none().text_size(SIZE.label).text_color(t.dim).child(String(count))));
   }
 
-  // A quiet row at the end of an open space's tabs: the discoverable way to add
-  // another tab to this space (works even when the space currently has zero tabs).
-  newTabRow(t, s) {
-    const key = `new-tab-${s.id}`;
-    return row(t, `fluid-tab-new-${s.id}`, { height: 26, indent: 27 }).mx(6).gap(6)
-      .tooltip(`New tab in ${s.name}`)
-      .on_hover((over, cx) => {
-        this.hovered = over ? key : this.hovered === key ? null : this.hovered;
-        cx.notify();
-      })
-      .on_click(() => run("tab.new", { space: s.id }))
-      .child(icon("plus", this.hovered === key ? t.muted : t.dim, 12))
-      .child(div().flex_1().min_w(0).truncate().text_size(SIZE.small).text_color(this.hovered === key ? t.muted : t.dim).child("New tab"));
-  }
-
   tabRow(t, s, c, lead, fill) {
     const key = `tab-${c.id}`;
     const active = Boolean(s.active) && Boolean(c.active);
@@ -290,7 +275,6 @@ export default class FluidSide extends View {
         }
         items.push(this.tabRow(t, s, c, leadPane(c.id, allPanes), fill));
       }
-      items.push(this.newTabRow(t, s));
     }
     // Reveal the active row when it changes, so scrolling away from it stays put.
     if (reveal !== null && revealKey !== this.revealed) {

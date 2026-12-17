@@ -1,7 +1,7 @@
 # herdr-fluid
 
 <p>
-  <img src="docs/assets/banner.svg" alt="herdr-fluid 1.0 — a fluid workspace for terminals, agents, and notes" width="100%">
+  <img src="docs/assets/banner.svg?v=2" alt="herdr-fluid 1.0 — a fluid workspace for terminals, agents, and notes" width="100%">
 </p>
 
 <p>

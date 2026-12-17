@@ -262,6 +262,8 @@ pub struct EditorView {
     hover_chunk: Option<usize>,
     hover_part: Option<HandlePart>,
     block_drag: Option<BlockDrag>,
+    /// At most one deferred caret-reveal check is queued per frame.
+    pending_caret_reveal: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -751,6 +753,7 @@ impl EditorView {
             hover_chunk: None,
             hover_part: None,
             block_drag: None,
+            pending_caret_reveal: false,
         };
         // Blink the caret while idle. Any edit/navigation resets `caret_activity`
         // so the caret stays solid while the user is typing.
@@ -1008,7 +1011,75 @@ impl EditorView {
         window.notify_text_input_changed(&self.focus_handle);
         window.notify_text_selection_changed(&self.focus_handle);
         window.invalidate_character_coordinates();
+        self.schedule_caret_reveal(window, cx);
         cx.notify();
+    }
+
+    /// Queue one post-layout check so typing beyond the viewport follows the
+    /// caret like a plain text editor without fighting manual scrolling.
+    fn schedule_caret_reveal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pending_caret_reveal {
+            return;
+        }
+        self.pending_caret_reveal = true;
+        let weak = cx.weak_entity();
+        window.on_next_frame(move |window, cx| {
+            let _ = weak.update(cx, |view, cx| {
+                view.pending_caret_reveal = false;
+                if view.reveal_caret(window) {
+                    cx.notify();
+                }
+            });
+        });
+    }
+
+    /// Scroll the list minimally so the caret's row is inside the viewport.
+    /// Visible caret positions use the measured glyph rect; offscreen ones fall
+    /// back to revealing their list entry.
+    fn reveal_caret(&mut self, window: &mut Window) -> bool {
+        if !self.focus_handle.is_focused(window) {
+            return false;
+        }
+        let model = self.render_model();
+        let sel = self.editor.state.selection;
+        let Some(block_idx) = self.block_index_for_core(&model, sel.head) else {
+            return false;
+        };
+        let Some(entry_ix) = entry_index_for_block(&model, block_idx) else {
+            return false;
+        };
+        let viewport = self.list_state.viewport_bounds();
+        if viewport.size.height <= px(0.) {
+            return false;
+        }
+        let margin = px((10. * self.zoom).clamp(6., 24.));
+        let top_limit = viewport.top() + margin;
+        let bottom_limit = viewport.bottom() - margin;
+        let Some(caret) = self.caret_rect_for_core(&model, sel.head) else {
+            self.list_state.scroll_to_reveal_item(entry_ix);
+            return true;
+        };
+        if caret.bottom() <= bottom_limit && caret.top() >= top_limit {
+            return false;
+        }
+        let delta = if caret.bottom() > bottom_limit {
+            caret.bottom() - bottom_limit
+        } else {
+            caret.top() - top_limit
+        };
+        let scroll = self.list_state.logical_scroll_top();
+        if let Some(top_bounds) = self.list_state.bounds_for_item(scroll.item_ix) {
+            let desired = scroll.offset_in_item + delta;
+            if desired >= px(0.) && desired < top_bounds.size.height {
+                self.list_state.scroll_to(ListOffset {
+                    item_ix: scroll.item_ix,
+                    offset_in_item: desired,
+                });
+                return true;
+            }
+        }
+        self.list_state.scroll_to_reveal_item(entry_ix);
+        true
     }
 
     // ---------------------------------------------------------------------
@@ -1706,6 +1777,7 @@ impl EditorView {
         self.refresh_slash(false);
         window.notify_text_selection_changed(&self.focus_handle);
         window.invalidate_character_coordinates();
+        self.schedule_caret_reveal(window, cx);
         cx.notify();
     }
 
@@ -3335,6 +3407,14 @@ fn sync_list_state(
             }
         }
     }
+}
+
+fn entry_index_for_block(model: &RenderModel, block_idx: usize) -> Option<usize> {
+    model.entries.iter().position(|entry| match entry {
+        RenderEntry::Block { index, .. } => *index == block_idx,
+        RenderEntry::TableRow { cells, .. } => cells.contains(&block_idx),
+        RenderEntry::Hr { .. } => false,
+    })
 }
 
 fn is_in_table(doc: &notion_md_core::Node, pos: usize) -> bool {
