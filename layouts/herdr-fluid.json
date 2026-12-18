@@ -135,7 +135,7 @@
                           },
                           "focus_lone": false,
                           "veil": 0.5,
-                          "lone": false,
+                          "lone": true,
                           "header": {
                             "content": {
                               "mod": "fluid-pane"

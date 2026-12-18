@@ -1,5 +1,5 @@
-// A split pane's header: the pane frame's header, 30px, on split panes only (a lone pane has
-// none). Layouts that frame their panes set it:
+// The pane frame's header, 30px, on every pane including a lone pane. Layouts that frame
+// their panes set it:
 //   { "tab": "active", "pane": { "header": { "content": { "mod": "fluid-pane" } } } }
 // herdr-fluid: the shipped header plus click-to-rename, with no frame of its own.
 // Shows the program's icon, the pane's name or the terminal's title, the folder, and the agent's

@@ -156,15 +156,16 @@ export default class FluidSide extends View {
         if (e.click_count === 2) run("tab.rename", { id: c.id });
       })
       // Press on this tab and release on another of the same space: the pressed tab moves there.
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        if (!s.active) run("space.select", { id: s.id });
+        run("tab.select", { id: c.id });
+      })
       .on_mouse_up("left", () => {
         const from = this.pressed;
         this.pressed = null;
-        if (!from) return;
-        if (from.space === s.id && from.tab !== c.id) {
+        if (from && from.space === s.id && from.tab !== c.id) {
           run("tab.move", { id: from.tab, index: s.tabs.findIndex((x) => x.id === c.id) + 1 });
-        } else if (from.tab === c.id) {
-          if (!s.active) run("space.select", { id: s.id });
-          run("tab.select", { id: c.id });
         }
       })
       .on_mouse_down("right", (_e, cx) => {
@@ -283,7 +284,6 @@ export default class FluidSide extends View {
     }
     const agentsPanel = this.agentsPanel(t, groups);
     return v_flex().id("fluid-side-root").size_full().min_h(0).text_size(SIZE.body)
-      .on_mouse_up("left", () => { this.pressed = null; })
       .child(this.header(t))
       .child(v_flex().flex_1().min_h(0).pb(10).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll).children(items))
       .when(Boolean(agentsPanel), (el) => el.child(agentsPanel))
