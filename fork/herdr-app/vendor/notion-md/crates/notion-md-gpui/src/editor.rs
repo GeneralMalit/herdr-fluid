@@ -33,7 +33,7 @@ use crate::model::{
 use crate::theme::{Theme, ThemeMode};
 use crate::{
     BackTab, Backspace, BulletListBlock, CodeBlock, CopyText, CutText, Delete, DeleteWordBackward,
-    DeleteWordForward, End, Enter, Escape, HardBreak, Heading1, Heading2, Heading3, Home,
+    DeleteWordForward, DuplicateBlock, End, Enter, Escape, HardBreak, Heading1, Heading2, Heading3, Home,
     MoveBlockDown, MoveBlockUp, MoveDocumentEnd, MoveDocumentStart, MoveDown, MoveLeft, MoveRight,
     MoveUp, MoveWordLeft,
     MoveWordRight, OpenComment, OpenLink, OrderedListBlock, ParagraphBlock, PasteText, Redo, Save,
@@ -219,6 +219,10 @@ pub struct EditorView {
     goal_x: Option<Pixels>,
     popup: Option<PopupState>,
     block_menu_open: bool,
+    /// Flattened block index selected through its gutter grip.
+    block_selected: Option<usize>,
+    /// Whether the selected-block action menu is shown.
+    block_actions_open: bool,
     slash_open: bool,
     slash_active: usize,
     slash_suppressed_at: Option<usize>,
@@ -727,6 +731,8 @@ impl EditorView {
             goal_x: None,
             popup: None,
             block_menu_open: false,
+            block_selected: None,
+            block_actions_open: false,
             slash_open: false,
             slash_active: 0,
             slash_suppressed_at: None,
@@ -901,6 +907,8 @@ impl EditorView {
         if !editable {
             self.popup = None;
             self.block_menu_open = false;
+            self.block_selected = None;
+            self.block_actions_open = false;
             self.slash_open = false;
         }
     }
@@ -960,6 +968,8 @@ impl EditorView {
     fn reset_transient(&mut self) {
         self.popup = None;
         self.block_menu_open = false;
+        self.block_selected = None;
+        self.block_actions_open = false;
         self.slash_open = false;
         self.slash_active = 0;
         self.slash_items.clear();
@@ -1005,6 +1015,8 @@ impl EditorView {
 
     fn notify_core(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.mark_caret_activity();
+        self.block_selected = None;
+        self.block_actions_open = false;
         self.sync_status_from_core(cx);
         self.refresh_slash(false);
         self.sync_body_pre_draw(window, cx);
@@ -1774,6 +1786,8 @@ impl EditorView {
     fn after_navigation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.mark_caret_activity();
         self.block_menu_open = false;
+        self.block_selected = None;
+        self.block_actions_open = false;
         self.refresh_slash(false);
         window.notify_text_selection_changed(&self.focus_handle);
         window.invalidate_character_coordinates();
@@ -1790,6 +1804,160 @@ impl EditorView {
             self.goal_x = None;
             self.block_menu_open = false;
             self.notify_core(window, cx);
+        }
+    }
+
+    fn clear_block_selection(&mut self) {
+        self.block_selected = None;
+        self.block_actions_open = false;
+    }
+
+    /// Metrics for the selected block: (movable node position, content start,
+    /// content size). `None` when nothing is selected or the index is stale.
+    fn selected_block_metrics(&self) -> Option<(usize, usize, usize)> {
+        let idx = self.block_selected?;
+        let model = self.render_model();
+        let block = model.blocks.get(idx)?;
+        Some((block.move_pos?, block.content_start, block.content_size))
+    }
+
+    fn select_block_for_menu(
+        &mut self,
+        block_idx: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let model = self.render_model();
+        let Some(block) = model.blocks.get(block_idx) else {
+            return;
+        };
+        let content_start = block
+            .content_start
+            .min(self.editor.state.doc.content_size());
+        self.editor.set_selection(content_start, content_start);
+        self.block_selected = Some(block_idx);
+        self.block_actions_open = true;
+        self.block_menu_open = false;
+        self.popup = None;
+        self.slash_open = false;
+        self.goal_x = None;
+        self.mark_caret_activity();
+        window.notify_text_input_changed(&self.focus_handle);
+        window.notify_text_selection_changed(&self.focus_handle);
+        window.invalidate_character_coordinates();
+        cx.notify();
+    }
+
+    fn copy_selected_block(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some((pos, _, _)) = self.selected_block_metrics() else {
+            return false;
+        };
+        let Some(markdown) =
+            notion_md_core::commands::block_markdown_at(&self.editor.state.doc, pos)
+        else {
+            return false;
+        };
+        cx.write_to_clipboard(ClipboardItem::new_string(markdown));
+        self.set_status("Copied block", cx);
+        cx.notify();
+        true
+    }
+
+    fn delete_selected_block(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some((pos, _, _)) = self.selected_block_metrics() else {
+            return false;
+        };
+        if self.editor.run("deleteBlock", &json!({ "pos": pos })) {
+            self.clear_block_selection();
+            self.goal_x = None;
+            self.notify_core(window, cx);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn duplicate_selected_block(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some((pos, _, _)) = self.selected_block_metrics() else {
+            return false;
+        };
+        if self.editor.run("duplicateBlock", &json!({ "pos": pos })) {
+            self.clear_block_selection();
+            self.goal_x = None;
+            self.notify_core(window, cx);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn paste_selected_block_after(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+            return false;
+        };
+        if text.is_empty() {
+            return false;
+        }
+        let Some((pos, _, _)) = self.selected_block_metrics() else {
+            return false;
+        };
+        if self
+            .editor
+            .run("pasteBlockAfter", &json!({ "pos": pos, "markdown": text }))
+        {
+            self.clear_block_selection();
+            self.goal_x = None;
+            self.notify_core(window, cx);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn move_selected_block(
+        &mut self,
+        direction: i32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((_, content_start, _)) = self.selected_block_metrics() else {
+            return false;
+        };
+        if self.editor.run(
+            "moveBlock",
+            &json!({ "direction": direction, "pos": content_start }),
+        ) {
+            self.clear_block_selection();
+            self.goal_x = None;
+            self.notify_core(window, cx);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn turn_into_selected_block(
+        &mut self,
+        kind: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((_, content_start, content_size)) = self.selected_block_metrics() else {
+            return false;
+        };
+        self.editor
+            .set_selection(content_start, content_start + content_size);
+        if self.editor.run("turnInto", &Value::String(kind)) {
+            let selection = self.editor.state.selection;
+            let caret = selection.from().min(selection.to());
+            self.editor.set_selection(caret, caret);
+            self.clear_block_selection();
+            self.goal_x = None;
+            self.notify_core(window, cx);
+            true
+        } else {
+            self.editor.set_selection(content_start, content_start);
+            false
         }
     }
 
@@ -1815,6 +1983,7 @@ impl EditorView {
                             self.hover_chunk = None;
                             self.hover_part = None;
                             self.block_menu_open = false;
+                            self.clear_block_selection();
                             self.goal_x = None;
                             self.notify_core(window, cx);
                         }
@@ -1824,6 +1993,7 @@ impl EditorView {
                         window.focus(&self.focus_handle, cx);
                         self.popup = None;
                         self.slash_open = false;
+                        self.clear_block_selection();
                         self.block_drag = Some(BlockDrag {
                             chunk: unit,
                             block: anchor.block,
@@ -1849,6 +2019,7 @@ impl EditorView {
             self.popup = None;
         }
         self.block_menu_open = false;
+        self.clear_block_selection();
         let model = self.render_model();
         if !event.modifiers.shift && self.is_trailing_area(event.position, &model) {
             self.editor.run("appendParagraph", &Value::Null);
@@ -2000,20 +2171,8 @@ impl EditorView {
                 }
             }
         } else {
-            // Click (no drag) selects the block and opens its format menu.
-            let model = self.render_model();
-            if let Some(block) = model.blocks.get(drag.block) {
-                let from = block.content_start.min(self.editor.state.doc.content_size());
-                let to = (block.content_start + block.content_size)
-                    .min(self.editor.state.doc.content_size());
-                if to > from {
-                    self.editor.set_selection(from, to);
-                    self.block_menu_open = true;
-                    self.popup = None;
-                    self.slash_open = false;
-                    self.notify_core(window, cx);
-                }
-            }
+            // Click (no drag) selects the block and opens its action menu.
+            self.select_block_for_menu(drag.block, window, cx);
         }
         self.hover_chunk = None;
         self.hover_part = None;
@@ -2026,14 +2185,19 @@ impl EditorView {
             cx.notify();
             return;
         }
+        if self.block_selected.is_some() {
+            self.delete_selected_block(window, cx);
+            return;
+        }
         // The page title is the first block. Backspace at the start of the
-        // first body block must not swallow body text into the title.
+        // first top-level body block must not swallow body text into the
+        // title. Nested blocks (list items, quotes) can still lift out.
         let sel = self.editor.state.selection;
         if self.page_title && sel.empty() {
             let model = self.render_model();
             if self.block_index_for_core(&model, sel.from()) == Some(1) {
                 let r = resolve(&self.editor.state.doc, sel.from());
-                if r.parent().is_textblock() && r.parent_offset() == 0 {
+                if r.parent().is_textblock() && r.parent_offset() == 0 && r.depth() == 1 {
                     self.mark_caret_activity();
                     return;
                 }
@@ -2060,6 +2224,10 @@ impl EditorView {
         if self.popup.is_some() {
             return;
         }
+        if self.block_selected.is_some() {
+            self.delete_selected_block(window, cx);
+            return;
+        }
         let handled = self
             .editor
             .handle_key_down("Delete", notion_md_core::input::Modifiers::none());
@@ -2081,6 +2249,10 @@ impl EditorView {
         if self.popup.is_some() {
             return;
         }
+        if self.block_selected.is_some() {
+            self.delete_selected_block(window, cx);
+            return;
+        }
         let mods = notion_md_core::input::Modifiers {
             ctrl: true,
             ..Default::default()
@@ -2099,6 +2271,13 @@ impl EditorView {
             let active = self.slash_active;
             self.choose_slash(active, window, cx);
             return;
+        }
+        if self.block_selected.is_some() {
+            if let Some((_, content_start, content_size)) = self.selected_block_metrics() {
+                let end = content_start + content_size;
+                self.clear_block_selection();
+                self.editor.set_selection(end, end);
+            }
         }
         self.editor
             .handle_key_down("Enter", notion_md_core::input::Modifiers::none());
@@ -2141,6 +2320,16 @@ impl EditorView {
             cx.notify();
             return;
         }
+        if self.block_actions_open {
+            self.block_actions_open = false;
+            cx.notify();
+            return;
+        }
+        if self.block_selected.is_some() {
+            self.clear_block_selection();
+            cx.notify();
+            return;
+        }
         if self.block_menu_open {
             self.block_menu_open = false;
             cx.notify();
@@ -2161,6 +2350,10 @@ impl EditorView {
             cx.write_to_clipboard(ClipboardItem::new_string(popup.value.clone()));
             return;
         }
+        if self.block_selected.is_some() {
+            self.copy_selected_block(cx);
+            return;
+        }
         if let Some(text) = self.editor.copy_selection_text() {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
@@ -2171,6 +2364,12 @@ impl EditorView {
             cx.write_to_clipboard(ClipboardItem::new_string(popup.value.clone()));
             popup.value.clear();
             cx.notify();
+            return;
+        }
+        if self.block_selected.is_some() {
+            if self.copy_selected_block(cx) {
+                self.delete_selected_block(window, cx);
+            }
             return;
         }
         if let Some(text) = self.editor.cut_selection_text() {
@@ -2197,6 +2396,10 @@ impl EditorView {
             cx.notify();
             return;
         }
+        if self.block_selected.is_some() {
+            self.paste_selected_block_after(window, cx);
+            return;
+        }
         let sel = self.editor.state.selection;
         let from = sel.from();
         let to = sel.to();
@@ -2212,6 +2415,13 @@ impl EditorView {
             self.editor.insert_text_raw(from, to, &text);
         }
         self.notify_core(window, cx);
+    }
+
+    fn on_duplicate_block(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.popup.is_some() {
+            return;
+        }
+        self.duplicate_selected_block(window, cx);
     }
 
     fn on_undo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -2916,9 +3126,19 @@ impl EditorView {
         &self,
         model: &RenderModel,
         theme: Theme,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
-        if !self.toolbar_enabled || !self.editable {
+        if !self.editable || !self.focus_handle.is_focused(window) {
+            return None;
+        }
+        if self.block_selected.is_some() {
+            if self.block_actions_open {
+                return self.render_block_menu(theme, cx);
+            }
+            return None;
+        }
+        if !self.toolbar_enabled {
             return None;
         }
         let info = self.editor.selection_info();
@@ -2965,6 +3185,192 @@ impl EditorView {
             wrap = wrap.child(self.render_popup(popup, theme, cx));
         }
         Some(wrap)
+    }
+
+    fn menu_row(glyph: &str, label: &str, hint: &str, theme: Theme) -> Div {
+        let mut row = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(8.))
+            .px(px(6.))
+            .h(px(28.))
+            .rounded_md()
+            .text_color(theme.ui_fg)
+            .hover(|s| s.bg(theme.ui_hover))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w(px(20.))
+                    .h(px(20.))
+                    .rounded_sm()
+                    .bg(theme.ui_hover)
+                    .text_size(px(10.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(theme.ui_muted)
+                    .child(glyph.to_string()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(label.to_string()),
+            );
+        if !hint.is_empty() {
+            row = row.child(
+                div()
+                    .text_size(px(10.5))
+                    .text_color(theme.ui_muted)
+                    .child(hint.to_string()),
+            );
+        }
+        row
+    }
+
+    /// Dedicated Notion-style block menu anchored to the selected block.
+    /// Opened by clicking the six-dot block grip.
+    fn render_block_menu(&self, theme: Theme, cx: &mut Context<Self>) -> Option<Div> {
+        let block_idx = self.block_selected?;
+        let (block_bounds, content) = {
+            let geom = self.geometry.borrow();
+            let block_bounds = geom.blocks.get(&block_idx)?.bounds;
+            let content = geom.content_bounds?;
+            (block_bounds, content)
+        };
+        let panel_w = 284.0f32;
+        let action_h = 28.0f32;
+        let turn_h = 26.0f32;
+        let label_h = 22.0f32;
+        let panel_h = 8.0 + 7.0 * action_h + 1.0 + label_h + 9.0 * turn_h + 8.0;
+        let margin = 8.0f32;
+        let min_x = content.origin.x.as_f32() + margin;
+        let max_x =
+            (content.origin.x.as_f32() + content.size.width.as_f32() - panel_w - margin)
+                .max(min_x);
+        let x = (block_bounds.origin.x.as_f32() - 12.0).clamp(min_x, max_x);
+        let min_y = content.origin.y.as_f32() + margin;
+        let max_y = (content.origin.y.as_f32() + content.size.height.as_f32()
+            - panel_h
+            - margin)
+            .max(min_y);
+        let block_top = block_bounds.origin.y.as_f32();
+        let block_bottom = block_top + block_bounds.size.height.as_f32();
+        let content_bottom = content.origin.y.as_f32() + content.size.height.as_f32();
+        let below = block_bottom + 4.0;
+        let above = block_top - panel_h - 4.0;
+        let y = if below <= content_bottom - margin {
+            below
+        } else if above >= min_y {
+            above
+        } else {
+            min_y
+        };
+        let y = y.clamp(min_y, max_y);
+
+        let mut panel = div()
+            .absolute()
+            .left(px(x - content.origin.x.as_f32()))
+            .top(px(y - content.origin.y.as_f32()))
+            .w(px(panel_w))
+            .flex()
+            .flex_col()
+            .gap(px(1.))
+            .p(px(4.))
+            .border_1()
+            .border_color(theme.ui_border)
+            .rounded_md()
+            .bg(theme.ui_bg)
+            .text_color(theme.ui_fg)
+            .text_size(px(12.5))
+            .shadow(vec![
+                gpui::BoxShadow::new(px(4.), px(8.), gpui::hsla(0., 0., 0., 0.16))
+                    .blur_radius(px(24.)),
+                gpui::BoxShadow::new(px(0.), px(1.), gpui::hsla(0., 0., 0., 0.10))
+                    .blur_radius(px(3.)),
+            ])
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_, _, _, cx| cx.stop_propagation()),
+            );
+
+        for (glyph, label, hint, action) in [
+            ("⧉", "Duplicate", "Ctrl+D", "duplicate"),
+            ("C", "Copy", "Ctrl+C", "copy"),
+            ("X", "Cut", "Ctrl+X", "cut"),
+            ("V", "Paste below", "Ctrl+V", "paste"),
+            ("↑", "Move up", "Alt+↑", "up"),
+            ("↓", "Move down", "Alt+↓", "down"),
+            ("×", "Delete", "Del", "delete"),
+        ] {
+            let action = action.to_string();
+            let row = Self::menu_row(glyph, label, hint, theme).on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _: &MouseDownEvent, window, cx| match action.as_str() {
+                    "duplicate" => {
+                        this.duplicate_selected_block(window, cx);
+                    }
+                    "copy" => {
+                        this.copy_selected_block(cx);
+                        this.block_actions_open = false;
+                        cx.notify();
+                    }
+                    "cut" => {
+                        if this.copy_selected_block(cx) {
+                            this.delete_selected_block(window, cx);
+                        }
+                    }
+                    "paste" => {
+                        this.paste_selected_block_after(window, cx);
+                    }
+                    "up" => {
+                        this.move_selected_block(-1, window, cx);
+                    }
+                    "down" => {
+                        this.move_selected_block(1, window, cx);
+                    }
+                    "delete" => {
+                        this.delete_selected_block(window, cx);
+                    }
+                    _ => {}
+                }),
+            );
+            panel = panel.child(row);
+        }
+
+        panel = panel.child(div().mx(px(4.)).my(px(2.)).h(px(1.)).bg(theme.ui_border));
+        panel = panel.child(
+            div()
+                .px(px(8.))
+                .pt(px(2.))
+                .pb(px(2.))
+                .text_size(px(10.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(theme.ui_muted)
+                .child("Turn into"),
+        );
+        for (glyph, label, kind) in [
+            ("T", "Text", "paragraph"),
+            ("H1", "Heading 1", "heading1"),
+            ("H2", "Heading 2", "heading2"),
+            ("H3", "Heading 3", "heading3"),
+            ("•", "Bulleted list", "bulletList"),
+            ("1.", "Numbered list", "orderedList"),
+            ("☑", "To-do list", "taskList"),
+            ("❞", "Quote", "blockquote"),
+            ("<>", "Code block", "codeBlock"),
+        ] {
+            let kind = kind.to_string();
+            let row = Self::menu_row(glyph, label, "", theme).h(px(turn_h)).on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _: &MouseDownEvent, window, cx| {
+                    this.turn_into_selected_block(kind.clone(), window, cx);
+                }),
+            );
+            panel = panel.child(row);
+        }
+        Some(panel)
     }
 
     fn render_toolbar(
@@ -3544,6 +3950,9 @@ impl Render for EditorView {
                 .on_action(cx.listener(|this, _: &MoveBlockDown, window, cx| {
                     this.move_block(1, window, cx)
                 }))
+                .on_action(cx.listener(|this, _: &DuplicateBlock, window, cx| {
+                    this.on_duplicate_block(window, cx)
+                }))
                 .on_action(cx.listener(|this, _: &Home, window, cx| {
                     this.move_home_end(false, false, window, cx)
                 }))
@@ -3673,7 +4082,7 @@ impl Render for EditorView {
                         scratch_rows: self.scratch_rows.clone(),
                     }),
             );
-        if let Some(floating) = self.render_floating_overlay(model, theme, cx) {
+        if let Some(floating) = self.render_floating_overlay(model, theme, window, cx) {
             content_area = content_area.child(floating);
         }
         if let Some(ghost) = self.render_drag_ghost(model, theme, rev, self.zoom, cx) {
@@ -4271,11 +4680,12 @@ impl Element for SelectionOverlay {
         cx: &mut App,
     ) {
         self.geometry.borrow_mut().content_bounds = Some(bounds);
-        let (from, to, head, focused, blink_on, caret_block) = {
+        let (from, to, head, focused, blink_on, caret_block, selected_block) = {
             let view = self.editor.read(cx);
             let selection = view.editor.state.selection;
             let focused = view.focus_handle.is_focused(window);
-            let caret_block = if focused && view.caret_blink_on {
+            let selected_block = view.block_selected;
+            let caret_block = if focused && view.caret_blink_on && selected_block.is_none() {
                 view.block_index_for_core(&self.model, selection.head)
             } else {
                 None
@@ -4287,12 +4697,32 @@ impl Element for SelectionOverlay {
                 focused,
                 view.caret_blink_on,
                 caret_block,
+                selected_block,
             )
         };
 
         let mut rects = std::mem::take(&mut *self.scratch_rects.borrow_mut());
         rects.clear();
         let geom = self.geometry.borrow();
+
+        if let Some(idx) = selected_block.filter(|_| focused) {
+            if let Some(bg) = geom.blocks.get(&idx) {
+                let z = {
+                    let view = self.editor.read(cx);
+                    view.zoom.clamp(0.5, 3.0)
+                };
+                let b = bg.bounds;
+                let rect = Bounds::new(
+                    point(b.origin.x, b.origin.y - px(2. * z)),
+                    size(b.size.width, b.size.height + px(4. * z)),
+                );
+                let mut fill_color = self.theme.selection;
+                fill_color.a = if self.theme.dark { 0.70 } else { 0.75 };
+                window.paint_quad(
+                    fill(rect, fill_color).corner_radii(Corners::all(px(4. * z))),
+                );
+            }
+        }
 
         if from != to {
             let mut rows = std::mem::take(&mut *self.scratch_rows.borrow_mut());
@@ -4354,6 +4784,7 @@ impl Element for SelectionOverlay {
             drag_source,
             drag_target,
             zoom,
+            selected_block,
         ) = {
             let view = self.editor.read(cx);
             let drag = view.block_drag.as_ref();
@@ -4367,6 +4798,7 @@ impl Element for SelectionOverlay {
                 drag.map(|d| (d.source_left, d.source_top, d.source_bottom)),
                 drag.and_then(|d| d.target),
                 view.zoom,
+                view.block_selected,
             )
         };
         let z = zoom.clamp(0.5, 3.0);
@@ -4418,7 +4850,8 @@ impl Element for SelectionOverlay {
         }
         for anchor in &anchors {
             let dragged = drag_active && drag_chunk == Some(anchor.chunk);
-            if hover_chunk != Some(anchor.chunk) && !dragged {
+            let selected = selected_block == Some(anchor.block);
+            if hover_chunk != Some(anchor.chunk) && !dragged && !selected {
                 continue;
             }
             let (plus, grip) = handle_boxes(anchor, z);
@@ -4453,7 +4886,11 @@ impl Element for SelectionOverlay {
             }
 
             // Drag handle: Notion-style 2x3 dot grip, drawn as filled vector circles.
-            let gc = if hover_part == Some(HandlePart::Grip) || dragged { active_fg } else { muted_fg };
+            let gc = if hover_part == Some(HandlePart::Grip) || dragged || selected {
+                active_fg
+            } else {
+                muted_fg
+            };
             let gx = grip.origin.x.as_f32() + grip.size.width.as_f32() * 0.5;
             let gy = grip.origin.y.as_f32() + grip.size.height.as_f32() * 0.5;
             let dot = (2.6 * z).max(1.3);

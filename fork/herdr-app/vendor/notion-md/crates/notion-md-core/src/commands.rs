@@ -1383,7 +1383,11 @@ fn move_block(editor: &mut Editor, arg: &Value) -> bool {
     let doc = editor.state.doc.clone();
     if let Some(direction) = field(arg, "direction").and_then(Value::as_i64) {
         let sel = editor.state.selection;
-        let Some((parent_path, from)) = movable_at_cursor(&doc, sel.from()) else {
+        let at = field(arg, "pos")
+            .and_then(Value::as_u64)
+            .map(|v| v as usize)
+            .unwrap_or_else(|| sel.from());
+        let Some((parent_path, from)) = movable_at_cursor(&doc, at) else {
             return false;
         };
         let len = node_at_path_ref(&doc, &parent_path).map(|n| n.content.len()).unwrap_or(0);
@@ -1417,6 +1421,186 @@ fn move_block(editor: &mut Editor, arg: &Value) -> bool {
         return false;
     }
     move_sibling(editor, &doc, &from_parent, from, to, after)
+}
+
+ fn cleanup_empty_ancestors(doc: &mut Node, path: &mut Vec<usize>) {
+    while !path.is_empty() {
+        let remove = match node_at_path_ref(doc, path) {
+            Some(node) => {
+                matches!(
+                    node.kind,
+                    NodeKind::BulletList
+                        | NodeKind::OrderedList
+                        | NodeKind::ListItem
+                        | NodeKind::Blockquote
+                ) && node.content.is_empty()
+            }
+            None => false,
+        };
+        if !remove {
+            break;
+        }
+        let index = path.pop().unwrap_or(0);
+        if let Some(parent) = node_mut_at_path(doc, path) {
+            if index < parent.content.len() {
+                parent.content.remove(index);
+            }
+        }
+    }
+}
+
+/// Deletes the sibling node that begins at `pos` and removes now-empty
+/// wrapper nodes (lists, list items, quotes). Keeps a trailing paragraph if
+/// the document would otherwise become empty.
+fn delete_block(editor: &mut Editor, arg: &Value) -> bool {
+    let doc = editor.state.doc.clone();
+    let Some(pos) = field(arg, "pos").and_then(Value::as_u64) else {
+        return false;
+    };
+    let pos = pos as usize;
+    let Some((parent_path, index)) = parent_and_index_at(&doc, pos) else {
+        return false;
+    };
+    let mut node_path = parent_path.clone();
+    node_path.push(index);
+    let Some(start) = before_of_path(&doc, &node_path) else {
+        return false;
+    };
+    let mut new_doc = doc;
+    {
+        let Some(parent) = node_mut_at_path(&mut new_doc, &parent_path) else {
+            return false;
+        };
+        if index >= parent.content.len() {
+            return false;
+        }
+        parent.content.remove(index);
+    }
+    let mut clean_path = parent_path.clone();
+    cleanup_empty_ancestors(&mut new_doc, &mut clean_path);
+    if new_doc.content.is_empty() {
+        new_doc.content.push(Node::empty_paragraph());
+    }
+    let near = selection_near(&new_doc, start.min(new_doc.content_size()), 1);
+    editor.commit_doc(new_doc, Selection::cursor(near), None, true, true);
+    true
+}
+
+/// Inserts a copy of the sibling node at `pos` directly after it.
+fn duplicate_block(editor: &mut Editor, arg: &Value) -> bool {
+    let doc = editor.state.doc.clone();
+    let Some(pos) = field(arg, "pos").and_then(Value::as_u64) else {
+        return false;
+    };
+    let pos = pos as usize;
+    let Some((parent_path, index)) = parent_and_index_at(&doc, pos) else {
+        return false;
+    };
+    let mut node_path = parent_path.clone();
+    node_path.push(index);
+    let Some(node) = node_at_path_ref(&doc, &node_path).cloned() else {
+        return false;
+    };
+    let mut new_doc = doc;
+    {
+        let Some(parent) = node_mut_at_path(&mut new_doc, &parent_path) else {
+            return false;
+        };
+        let insert_at = (index + 1).min(parent.content.len());
+        parent.content.insert(insert_at, node);
+    }
+    let mut added_path = parent_path.clone();
+    added_path.push(index + 1);
+    let Some(start) = before_of_path(&new_doc, &added_path) else {
+        return false;
+    };
+    let near = selection_near(&new_doc, start + 1, 1);
+    editor.commit_doc(new_doc, Selection::cursor(near), None, true, true);
+    true
+}
+
+/// Parses Markdown and inserts the blocks after the sibling node at `pos`.
+/// When the target lives in a list, pasted blocks become sibling list items.
+fn paste_block_after(editor: &mut Editor, arg: &Value) -> bool {
+    let Some(markdown) = field_string(arg, "markdown") else {
+        return false;
+    };
+    let Some(pos) = field(arg, "pos").and_then(Value::as_u64) else {
+        return false;
+    };
+    let pos = pos as usize;
+    let doc = editor.state.doc.clone();
+    let Some((parent_path, index)) = parent_and_index_at(&doc, pos) else {
+        return false;
+    };
+    let Some(parent_node) = node_at_path_ref(&doc, &parent_path) else {
+        return false;
+    };
+    let parent_kind = parent_node.kind;
+    let parent_is_list = matches!(parent_kind, NodeKind::BulletList | NodeKind::OrderedList);
+    let parent_is_task = parent_kind == NodeKind::BulletList
+        && parent_node
+            .content
+            .iter()
+            .any(|item| item.checked.is_some());
+    let parsed = crate::parse::markdown_to_doc(&markdown);
+    let clean = crate::sanitize::sanitize_doc(&parsed);
+    let mut blocks = clean.content.clone();
+    if blocks.is_empty() {
+        return false;
+    }
+    if parent_is_list {
+        let mut items = Vec::new();
+        for block in blocks {
+            if matches!(block.kind, NodeKind::BulletList | NodeKind::OrderedList) {
+                items.extend(block.content.clone());
+            } else if block.is_textblock() {
+                let checked = if parent_is_task { Some(false) } else { None };
+                items.push(Node::list_item(checked, vec![block]));
+            } else {
+                items.push(Node::list_item(None, vec![block]));
+            }
+        }
+        blocks = items;
+        if blocks.is_empty() {
+            return false;
+        }
+    }
+    let mut new_doc = doc;
+    {
+        let Some(parent) = node_mut_at_path(&mut new_doc, &parent_path) else {
+            return false;
+        };
+        let insert_at = (index + 1).min(parent.content.len());
+        parent.content.splice(insert_at..insert_at, blocks);
+    }
+    let mut first_path = parent_path.clone();
+    first_path.push(index + 1);
+    let Some(start) = before_of_path(&new_doc, &first_path) else {
+        return false;
+    };
+    let near = selection_near(&new_doc, start + 1, 1);
+    editor.commit_doc(new_doc, Selection::cursor(near), None, true, true);
+    true
+}
+
+/// Markdown for the sibling node beginning at `pos` (used by block copy/cut).
+pub fn block_markdown_at(doc: &Node, pos: usize) -> Option<String> {
+    let (parent_path, index) = parent_and_index_at(doc, pos)?;
+    let mut node_path = parent_path.clone();
+    node_path.push(index);
+    let mut current = node_at_path_ref(doc, &node_path)?.clone();
+    // Rebuild the ancestor wrapper chain with only this child so list items
+    // and quoted blocks serialize with their markers.
+    let mut path = parent_path;
+    while !path.is_empty() {
+        let parent = node_at_path_ref(doc, &path)?.clone();
+        let mut wrapper = parent;
+        wrapper.content = vec![current];
+        current = wrapper;
+        path.pop();
+    }
+    Some(crate::markdown::markdown_from_doc(&Node::doc(vec![current])))
 }
 
 /// Inserts the next block after the block at `pos` in its parent and puts the
@@ -1812,7 +1996,14 @@ fn turn_into(editor: &mut Editor, arg: &Value) -> bool {
         _ => return false,
     };
     match kind.as_str() {
-        "paragraph" => set_block_type(editor, NodeKind::Paragraph, None),
+        "paragraph" => {
+            let r = resolve(&editor.state.doc, editor.state.selection.from());
+            match r.node(-1).map(|n| n.kind) {
+                Some(NodeKind::ListItem) => lift_list_item(editor),
+                Some(NodeKind::Blockquote) => lift_blockquote(editor),
+                _ => set_block_type(editor, NodeKind::Paragraph, None),
+            }
+        }
         "heading1" => set_block_type(editor, NodeKind::Heading, Some(1)),
         "heading2" => set_block_type(editor, NodeKind::Heading, Some(2)),
         "heading3" => set_block_type(editor, NodeKind::Heading, Some(3)),
@@ -2297,6 +2488,9 @@ pub fn run_command(editor: &mut Editor, name: &str, arg: &Value) -> bool {
         "deleteTable" => delete_table(editor),
         "setCellAlign" => set_cell_align(editor, arg),
         "moveBlock" => move_block(editor, arg),
+        "deleteBlock" => delete_block(editor, arg),
+        "duplicateBlock" => duplicate_block(editor, arg),
+        "pasteBlockAfter" => paste_block_after(editor, arg),
         "insertBlockAfter" => insert_block_after(editor, arg),
         "insertEquation" => {
             let latex = clamp_latex(&field_unless_null(arg, "latex"));

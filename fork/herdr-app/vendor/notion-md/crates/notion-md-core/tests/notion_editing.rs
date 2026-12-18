@@ -258,6 +258,127 @@ fn move_block_moves_individual_list_items() {
 }
 
 #[test]
+fn turn_into_paragraph_lifts_list_item_and_quote() {
+    let mut e = load("- one\n- two\n");
+    let p = find_pos(&e, "one", false);
+    e.set_selection(p, p);
+    assert!(e.run("turnInto", &Value::String("paragraph".into())));
+    assert_eq!(e.get_markdown(), "one\n\n- two\n");
+
+    let mut e = load("> quoted\n");
+    let p = find_pos(&e, "quoted", false);
+    e.set_selection(p, p);
+    assert!(e.run("turnInto", &Value::String("paragraph".into())));
+    assert_eq!(e.get_markdown(), "quoted\n");
+}
+
+#[test]
+fn backspace_into_code_block_flattens_inline_atoms() {
+    for line in [
+        "Before ![pic](https://x/a.png) after",
+        "Before $a+b$ after",
+        "Before  \nafter",
+    ] {
+        let md = format!("```\ncode\n```\n\n{line}\n");
+        let mut e = load(&md);
+        let p = find_pos(&e, "Before", false);
+        e.set_selection(p, p);
+        assert!(handle_key_down(&mut e, "Backspace", Modifiers::none()), "{line}");
+        let first = &e.state.doc.content[0];
+        assert_eq!(first.kind, NodeKind::CodeBlock, "{line}");
+        assert!(
+            first.content.iter().all(|n| n.kind == NodeKind::Text),
+            "{line}: code block must contain only text, got {}",
+            outline(&e.state.doc)
+        );
+        assert!(first.text_content().contains("codeBefore"), "{line}");
+    }
+}
+
+#[test]
+fn backspace_at_first_body_bullet_lifts_out_of_list_after_title() {
+    let mut e = load("- one\n- two\n");
+    e.prepend_page_title("Title");
+    let p = find_pos(&e, "one", false);
+    e.set_selection(p, p);
+    assert!(handle_key_down(&mut e, "Backspace", Modifiers::none()));
+    assert_eq!(
+        outline(&e.state.doc),
+        "doc(heading(text),paragraph(text),bullet_list(list_item(paragraph(text))))"
+    );
+    assert_eq!(e.get_markdown(), "# Title\n\none\n\n- two\n");
+}
+
+#[test]
+fn delete_block_removes_list_items_and_empty_wrappers() {
+    let mut e = load("- one\n- two\n");
+    let mut items = Vec::new();
+    descendants(&e.state.doc, &mut |node, pos| {
+        if node.kind == NodeKind::ListItem {
+            items.push(pos);
+        }
+        true
+    });
+    assert!(e.run("deleteBlock", &serde_json::json!({ "pos": items[0] })));
+    assert_eq!(e.get_markdown(), "- two\n");
+    e.close_history();
+    // Removing the last item removes the whole wrapper and keeps a paragraph.
+    let mut after_items = Vec::new();
+    descendants(&e.state.doc, &mut |node, pos| {
+        if node.kind == NodeKind::ListItem {
+            after_items.push(pos);
+        }
+        true
+    });
+    assert!(e.run("deleteBlock", &serde_json::json!({ "pos": after_items[0] })));
+    assert_eq!(outline(&e.state.doc), "doc(paragraph)");
+    assert!(e.run("undo", &Value::Null));
+    assert_eq!(e.get_markdown(), "- two\n");
+}
+
+#[test]
+fn duplicate_and_paste_block_append_below_selected_sibling() {
+    let mut e = load("- one\n- two\n");
+    let mut items = Vec::new();
+    descendants(&e.state.doc, &mut |node, pos| {
+        if node.kind == NodeKind::ListItem {
+            items.push(pos);
+        }
+        true
+    });
+    assert!(e.run("duplicateBlock", &serde_json::json!({ "pos": items[0] })));
+    assert_eq!(e.get_markdown(), "- one\n- one\n- two\n");
+    let mut items = Vec::new();
+    descendants(&e.state.doc, &mut |node, pos| {
+        if node.kind == NodeKind::ListItem {
+            items.push(pos);
+        }
+        true
+    });
+    assert!(e.run(
+        "pasteBlockAfter",
+        &serde_json::json!({ "pos": items[0], "markdown": "- three\n" })
+    ));
+    assert_eq!(e.get_markdown(), "- one\n- three\n- one\n- two\n");
+}
+
+#[test]
+fn block_markdown_serializes_the_movable_sibling() {
+    let e = load("- one\n- two\n");
+    let mut items = Vec::new();
+    descendants(&e.state.doc, &mut |node, pos| {
+        if node.kind == NodeKind::ListItem {
+            items.push(pos);
+        }
+        true
+    });
+    assert_eq!(
+        notion_md_core::commands::block_markdown_at(&e.state.doc, items[1]).as_deref(),
+        Some("- two\n")
+    );
+}
+
+#[test]
 fn insert_block_after_list_item_adds_sibling_item() {
     let mut e = load("- [ ] One\n- [x] Two\n");
     let mut items = Vec::new();

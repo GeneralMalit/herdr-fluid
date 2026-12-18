@@ -951,18 +951,33 @@ fn delete_barrier(
             return true;
         }
         if can_del_after && (after.is_textblock() || node_can_append(&before, &after)) {
-            let mut new_doc = doc.clone();
             let mut merged = before.clone();
-            merged.content.extend(after.content.iter().cloned());
+            if before.kind == NodeKind::CodeBlock {
+                for child in &after.content {
+                    if child.is_text() {
+                        merged.content.push(child.clone());
+                    } else if child.is_inline() {
+                        let text = child.leaf_text().unwrap_or_default();
+                        if !text.is_empty() {
+                            merged.content.push(Node::text(text, child.marks.clone()));
+                        }
+                    }
+                }
+            } else {
+                merged.content.extend(after.content.iter().cloned());
+            }
             if merged.is_textblock() {
                 coalesce_inline_text(&mut merged.content);
             }
-            if let Some(target) = node_mut_at_path(&mut new_doc, &parent_path) {
-                target.content.splice(j - 1..j + 1, std::iter::once(merged));
+            if content_valid_owned(before.kind, &merged.content) {
+                let mut new_doc = doc.clone();
+                if let Some(target) = node_mut_at_path(&mut new_doc, &parent_path) {
+                    target.content.splice(j - 1..j + 1, std::iter::once(merged));
+                }
+                let new_pos = map_delete_pos(cursor_pos, cut_pos.saturating_sub(1), cut_pos + 1);
+                commit_with_cursor(editor, new_doc, new_pos);
+                return true;
             }
-            let new_pos = map_delete_pos(cursor_pos, cut_pos.saturating_sub(1), cut_pos + 1);
-            commit_with_cursor(editor, new_doc, new_pos);
-            return true;
         }
     }
 
